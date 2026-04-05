@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find '/c/Users/Admin/Downloads/Food delivery/Food delivery/food-delivery-ui' -type f -not -path */node_modules/*)",
+      "Bash(where mysql:*)",
+      "Read(//c/Program Files/MySQL/**)",
+      "Read(//c/xampp/mysql/bin/**)",
+      "Read(//c/laragon/bin/**)",
+      "Bash(\"/c/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe\" -u root -proot -e \"SELECT id, name, image_url FROM food_delivery.menu_items;\")",
+      "Bash(\"/c/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe\" -u root -proot food_delivery 2)",
+      "Bash(/dev/null:*)",
+      "Bash(curl -s http://localhost:5000/)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5000/api/user/profile)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173/)",
+      "Read(//c/Users/Admin/Downloads/Food delivery/**)",
+      "Bash(find 'c:/Users/Admin/Downloads/Food delivery/Food delivery/food-delivery-ui/backend' -type f \\\\\\(-name *.js -o -name *.sql \\\\\\) ! -path */node_modules/*)",
+      "Bash(mysql -u root -proot food_delivery -e \"DESCRIBE users;\")",
+      "Bash(\"C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe\" -u root -proot food_delivery -e \"DESCRIBE users;\")",
+      "Bash(\"C:/Program Files/MySQL/MySQL Server 9.0/bin/mysql.exe\" -u root -proot food_delivery -e \"DESCRIBE users;\")",
+      "Bash(\"C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe\" -u root -proot food_delivery -e \"ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;\")",
+      "Bash(\"C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe\" -u root -proot food_delivery -e \"SELECT id, name, email, role, created_at FROM users LIMIT 5;\")",
+      "Bash(\"C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe\" -u root -proot food_delivery -e \"SELECT id, name, email, role, created_at FROM users;\")",
+      "Bash(\"C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe\" -u root -proot food_delivery -e \"DESCRIBE menu_items;\")",
+      "Bash(\"C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe\" -u root -proot food_delivery --default-character-set=utf8mb4 -e \"SELECT id, name, price, image_url FROM menu_items WHERE restaurant_id = 1;\")",
+      "Bash(taskkill //F //IM node.exe)",
+      "Bash(curl -s http://localhost:5173/)"
+    ]
+  }
+}

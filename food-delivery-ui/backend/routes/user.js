@@ -17,6 +17,30 @@ const verifyToken = (req, res, next) => {
   });
 };
 
+// ================= PROFILE =================
+
+// GET user profile
+router.get("/profile", verifyToken, (req, res) => {
+  db.query("SELECT id, name, email, phone, address FROM users WHERE id = ?", [req.user.id], (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (results.length === 0) return res.status(404).json({ error: "User not found" });
+    res.json(results[0]);
+  });
+});
+
+// PUT update user profile
+router.put("/profile", verifyToken, (req, res) => {
+  const { phone, address } = req.body;
+  db.query(
+    "UPDATE users SET phone = ?, address = ? WHERE id = ?",
+    [phone || null, address || null, req.user.id],
+    (err) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: "Profile updated" });
+    }
+  );
+});
+
 // ================= RESTAURANTS =================
 
 // GET all restaurants
@@ -96,7 +120,7 @@ router.get("/orders/:id", verifyToken, (req, res) => {
 
 // POST create order
 router.post("/orders", verifyToken, (req, res) => {
-  const { restaurant_id, items, voucher_code } = req.body;
+  const { restaurant_id, items, voucher_code, payment_method, delivery_address, delivery_phone } = req.body;
   // items = [{ menu_item_id, quantity, price }]
 
   if (!restaurant_id || !items || items.length === 0) {
@@ -108,8 +132,8 @@ router.post("/orders", verifyToken, (req, res) => {
 
   const processOrder = () => {
     const finalAmount = Math.max(0, total_amount - discount);
-    const sqlOrder = "INSERT INTO orders (user_id, restaurant_id, total_amount, status) VALUES (?, ?, ?, 'pending')";
-    db.query(sqlOrder, [req.user.id, restaurant_id, finalAmount], (err, result) => {
+    const sqlOrder = "INSERT INTO orders (user_id, restaurant_id, total_amount, status, payment_method, delivery_address, delivery_phone) VALUES (?, ?, ?, 'pending', ?, ?, ?)";
+    db.query(sqlOrder, [req.user.id, restaurant_id, finalAmount, payment_method || 'cod', delivery_address || null, delivery_phone || null], (err, result) => {
       if (err) return res.status(500).json({ error: err.message });
 
       const orderId = result.insertId;
@@ -167,6 +191,22 @@ router.post("/orders", verifyToken, (req, res) => {
 });
 
 // ================= VOUCHERS =================
+
+// GET available vouchers
+router.get("/vouchers", verifyToken, (req, res) => {
+  db.query(
+    `SELECT id, code, discount_type, discount_value, min_order, expiry_date, usage_limit, used_count
+     FROM vouchers
+     WHERE is_active = TRUE
+       AND (expiry_date IS NULL OR expiry_date >= CURDATE())
+       AND (usage_limit IS NULL OR used_count < usage_limit)
+     ORDER BY discount_value DESC`,
+    (err, results) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json(results);
+    }
+  );
+});
 
 // POST validate voucher
 router.post("/vouchers/validate", verifyToken, (req, res) => {

@@ -34,6 +34,12 @@ export const getOrder = (id) => API.get(`/orders/${id}`);
 export const updateOrderStatus = (id, status) => API.put(`/orders/${id}/status`, { status });
 export const assignShipper = (id, shipper_id) => API.put(`/orders/${id}/assign-shipper`, { shipper_id });
 
+// Users
+export const getUsers = () => API.get("/users");
+export const updateUser = (id, data) => API.put(`/users/${id}`, data);
+export const deleteUser = (id) => API.delete(`/users/${id}`);
+export const resetUserPassword = (id, password) => API.put(`/users/${id}/reset-password`, { password });
+
 // Vouchers
 export const getVouchers = () => API.get("/vouchers");
 export const createVoucher = (data) => API.post("/vouchers", data);

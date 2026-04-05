@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import axios from "axios";
+import logo from "../assets/logo.png";
 
 export default function Login({ setIsAuth }) {
   const navigate = useNavigate();
@@ -59,6 +60,8 @@ export default function Login({ setIsAuth }) {
       
       <div className="bg-white p-8 rounded-2xl shadow-xl w-[350px]">
         
+        <img src={logo} alt="Logo" className="w-full mx-auto mb-4 object-contain" />
+
         <h2 className="text-2xl font-bold text-center mb-6">
           Login
         </h2>

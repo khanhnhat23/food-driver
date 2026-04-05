@@ -14,6 +14,7 @@ import ShippersPage from "./pages/admin/ShippersPage";
 import OrdersPage from "./pages/admin/OrdersPage";
 import VouchersPage from "./pages/admin/VouchersPage";
 import RevenuePage from "./pages/admin/RevenuePage";
+import UsersPage from "./pages/admin/UsersPage";
 
 function App() {
   const [isAuth, setIsAuth] = useState(!!localStorage.getItem("accessToken"));
@@ -94,6 +95,7 @@ function App() {
           <Route path="shippers" element={<ShippersPage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="vouchers" element={<VouchersPage />} />
+          <Route path="users" element={<UsersPage />} />
           <Route path="restaurants/:id/revenue" element={<RevenuePage />} />
         </Route>
 

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { createOrder, validateVoucher } from "../api/userApi";
+import { createOrder, validateVoucher, getUserProfile, updateUserProfile, getAvailableVouchers } from "../api/userApi";
 
 export default function Cart({ cart, setCart, cartCount }) {
   const navigate = useNavigate();
@@ -9,6 +9,43 @@ export default function Cart({ cart, setCart, cartCount }) {
   const [voucherError, setVoucherError] = useState("");
   const [orderLoading, setOrderLoading] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(null);
+
+  // Available vouchers
+  const [availableVouchers, setAvailableVouchers] = useState([]);
+  const [showVoucherList, setShowVoucherList] = useState(false);
+
+  // Delivery info
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryPhone, setDeliveryPhone] = useState("");
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  // Payment method
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+
+  // Load user profile and vouchers
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const res = await getUserProfile();
+        if (res.data.address) setDeliveryAddress(res.data.address);
+        if (res.data.phone) setDeliveryPhone(res.data.phone);
+      } catch (err) {
+        console.error("Failed to load profile:", err);
+      } finally {
+        setProfileLoaded(true);
+      }
+    };
+    const loadVouchers = async () => {
+      try {
+        const res = await getAvailableVouchers();
+        setAvailableVouchers(res.data);
+      } catch (err) {
+        console.error("Failed to load vouchers:", err);
+      }
+    };
+    loadProfile();
+    loadVouchers();
+  }, []);
 
   // Group cart items by restaurant
   const grouped = cart.reduce((acc, item) => {
@@ -35,35 +72,50 @@ export default function Cart({ cart, setCart, cartCount }) {
         )
         .filter((c) => c.quantity > 0)
     );
-    // Reset voucher when cart changes
     setVoucherInfo(null);
+    setVoucherCode("");
     setVoucherError("");
   };
 
   const removeItem = (menu_item_id, restaurant_id) => {
     setCart((prev) => prev.filter((c) => !(c.menu_item_id === menu_item_id && c.restaurant_id === restaurant_id)));
     setVoucherInfo(null);
+    setVoucherCode("");
     setVoucherError("");
   };
 
-  const handleApplyVoucher = async () => {
-    if (!voucherCode.trim()) return;
+  const applyVoucher = async (code) => {
+    if (!code.trim()) return;
     setVoucherError("");
     setVoucherInfo(null);
+    setVoucherCode(code);
     try {
-      const res = await validateVoucher(voucherCode.trim(), subtotal);
+      const res = await validateVoucher(code.trim(), subtotal);
       setVoucherInfo(res.data);
+      setShowVoucherList(false);
     } catch (err) {
       setVoucherError(err.response?.data?.error || "Invalid voucher");
     }
   };
 
+  const removeVoucher = () => {
+    setVoucherCode("");
+    setVoucherInfo(null);
+    setVoucherError("");
+  };
+
   const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
+    if (!deliveryAddress.trim() || !deliveryPhone.trim()) {
+      alert("Please enter your delivery address and phone number.");
+      return;
+    }
+
     setOrderLoading(true);
 
     try {
-      // Place one order per restaurant
+      await updateUserProfile({ address: deliveryAddress.trim(), phone: deliveryPhone.trim() });
+
       const results = [];
       for (const group of groups) {
         const orderData = {
@@ -74,6 +126,9 @@ export default function Cart({ cart, setCart, cartCount }) {
             price: item.price,
           })),
           voucher_code: voucherInfo ? voucherCode.trim() : undefined,
+          payment_method: paymentMethod,
+          delivery_address: deliveryAddress.trim(),
+          delivery_phone: deliveryPhone.trim(),
         };
         const res = await createOrder(orderData);
         results.push(res.data);
@@ -88,6 +143,11 @@ export default function Cart({ cart, setCart, cartCount }) {
     } finally {
       setOrderLoading(false);
     }
+  };
+
+  // Check if a voucher is eligible based on subtotal
+  const isVoucherEligible = (voucher) => {
+    return subtotal >= Number(voucher.min_order);
   };
 
   if (orderSuccess) {
@@ -161,6 +221,33 @@ export default function Cart({ cart, setCart, cartCount }) {
           </div>
         ) : (
           <>
+            {/* Delivery Info */}
+            <div className="bg-white p-6 shadow-sm border border-stone-100 mb-6">
+              <h3 className="font-serif text-lg text-stone-700 mb-4">Delivery Information</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm text-stone-500 mb-1">Delivery Address *</label>
+                  <input
+                    type="text"
+                    value={deliveryAddress}
+                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    placeholder="Enter your delivery address"
+                    className="w-full p-3 border border-stone-300 rounded-sm focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-stone-500 mb-1">Phone Number *</label>
+                  <input
+                    type="tel"
+                    value={deliveryPhone}
+                    onChange={(e) => setDeliveryPhone(e.target.value)}
+                    placeholder="Enter your phone number"
+                    className="w-full p-3 border border-stone-300 rounded-sm focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Cart Items grouped by restaurant */}
             {groups.map((group) => (
               <div key={group.restaurant_id} className="mb-8">
@@ -214,29 +301,142 @@ export default function Cart({ cart, setCart, cartCount }) {
 
             {/* Voucher */}
             <div className="bg-white p-6 shadow-sm border border-stone-100 mb-6">
-              <h3 className="font-serif text-lg text-stone-700 mb-4">Voucher Code</h3>
-              <div className="flex gap-3">
-                <input
-                  type="text"
-                  value={voucherCode}
-                  onChange={(e) => setVoucherCode(e.target.value)}
-                  placeholder="Enter voucher code"
-                  className="flex-1 p-3 border border-stone-300 rounded-sm focus:outline-none focus:ring-1 focus:ring-amber-500"
-                />
-                <button
-                  onClick={handleApplyVoucher}
-                  className="bg-stone-900 text-amber-500 px-6 py-3 text-sm tracking-widest uppercase hover:bg-stone-800 transition"
-                >
-                  Apply
-                </button>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-serif text-lg text-stone-700">Voucher</h3>
+                {voucherInfo && (
+                  <button onClick={removeVoucher} className="text-red-400 hover:text-red-600 text-sm">
+                    Remove voucher
+                  </button>
+                )}
               </div>
-              {voucherError && <p className="text-red-500 text-sm mt-2">{voucherError}</p>}
-              {voucherInfo && (
-                <p className="text-green-600 text-sm mt-2">
-                  Discount: -{voucherInfo.discount_amount.toLocaleString()} VND
-                  {voucherInfo.discount_type === "percentage" && ` (${voucherInfo.discount_value}%)`}
-                </p>
+
+              {/* Applied voucher */}
+              {voucherInfo ? (
+                <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-sm">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-green-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <div className="flex-1">
+                    <p className="text-green-800 font-medium">{voucherCode}</p>
+                    <p className="text-green-600 text-sm">
+                      Discount: -{voucherInfo.discount_amount.toLocaleString()} VND
+                      {voucherInfo.discount_type === "percentage" && ` (${voucherInfo.discount_value}%)`}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Select voucher button */}
+                  <button
+                    onClick={() => setShowVoucherList(!showVoucherList)}
+                    className="w-full flex items-center justify-between p-4 border border-dashed border-amber-400 rounded-sm hover:bg-amber-50 transition"
+                  >
+                    <div className="flex items-center gap-3">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                      </svg>
+                      <span className="text-stone-600">Select a voucher</span>
+                    </div>
+                    <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 text-stone-400 transition-transform ${showVoucherList ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {voucherError && <p className="text-red-500 text-sm mt-2">{voucherError}</p>}
+
+                  {/* Voucher list */}
+                  {showVoucherList && (
+                    <div className="mt-4 space-y-3 max-h-[300px] overflow-y-auto">
+                      {availableVouchers.length === 0 ? (
+                        <p className="text-stone-400 text-sm text-center py-4">No vouchers available</p>
+                      ) : (
+                        availableVouchers.map((v) => {
+                          const eligible = isVoucherEligible(v);
+                          const discountText = v.discount_type === "percentage"
+                            ? `${Number(v.discount_value)}% off`
+                            : `${Number(v.discount_value).toLocaleString()} VND off`;
+
+                          return (
+                            <button
+                              key={v.id}
+                              onClick={() => eligible && applyVoucher(v.code)}
+                              disabled={!eligible}
+                              className={`w-full flex items-center gap-4 p-4 rounded-sm border text-left transition-all ${
+                                eligible
+                                  ? "border-stone-200 hover:border-amber-500 hover:bg-amber-50 cursor-pointer"
+                                  : "border-stone-100 bg-stone-50 opacity-50 cursor-not-allowed"
+                              }`}
+                            >
+                              {/* Voucher ticket icon */}
+                              <div className={`flex-shrink-0 w-16 h-16 flex items-center justify-center rounded ${
+                                eligible ? "bg-amber-500 text-white" : "bg-stone-300 text-white"
+                              }`}>
+                                {v.discount_type === "percentage" ? (
+                                  <span className="text-lg font-bold">{Number(v.discount_value)}%</span>
+                                ) : (
+                                  <span className="text-xs font-bold leading-tight text-center">{Number(v.discount_value).toLocaleString()}<br/>VND</span>
+                                )}
+                              </div>
+
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-mono font-bold text-stone-800 tracking-wider">{v.code}</p>
+                                </div>
+                                <p className="text-amber-600 text-sm font-medium">{discountText}</p>
+                                <p className="text-stone-400 text-xs mt-1">
+                                  Min order: {Number(v.min_order).toLocaleString()} VND
+                                  {v.expiry_date && ` · Expires: ${new Date(v.expiry_date).toLocaleDateString("vi-VN")}`}
+                                </p>
+                                {!eligible && (
+                                  <p className="text-red-400 text-xs mt-1">
+                                    Need {(Number(v.min_order) - subtotal).toLocaleString()} VND more
+                                  </p>
+                                )}
+                              </div>
+
+                              {eligible && (
+                                <span className="text-amber-500 text-sm font-medium flex-shrink-0">Apply</span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </>
               )}
+            </div>
+
+            {/* Payment Method */}
+            <div className="bg-white p-6 shadow-sm border border-stone-100 mb-6">
+              <h3 className="font-serif text-lg text-stone-700 mb-4">Payment Method</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { value: "cash", label: "Cash", icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" /></svg> },
+                  { value: "visa", label: "Debit / Visa", icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg> },
+                  { value: "momo", label: "MoMo", icon: <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="6" fill="#A50064"/><circle cx="12" cy="12" r="5" stroke="white" strokeWidth="2" fill="none"/><circle cx="12" cy="12" r="2" fill="white"/></svg> },
+                ].map((method) => (
+                  <label
+                    key={method.value}
+                    className={`flex items-center gap-3 p-4 border rounded-sm cursor-pointer transition-all ${
+                      paymentMethod === method.value
+                        ? "border-amber-500 bg-amber-50"
+                        : "border-stone-200 hover:border-stone-400"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment"
+                      value={method.value}
+                      checked={paymentMethod === method.value}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      className="accent-amber-500"
+                    />
+                    <span>{method.icon}</span>
+                    <span className="text-sm text-stone-700 font-medium">{method.label}</span>
+                  </label>
+                ))}
+              </div>
             </div>
 
             {/* Summary */}
@@ -247,7 +447,7 @@ export default function Cart({ cart, setCart, cartCount }) {
               </div>
               {discount > 0 && (
                 <div className="flex justify-between mb-3">
-                  <span className="text-green-600">Discount</span>
+                  <span className="text-green-600">Discount ({voucherCode})</span>
                   <span className="text-green-600 font-medium">-{discount.toLocaleString()} VND</span>
                 </div>
               )}

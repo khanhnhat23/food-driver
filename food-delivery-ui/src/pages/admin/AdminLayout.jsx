@@ -15,6 +15,7 @@ export default function AdminLayout({ setIsAuth }) {
     { to: "/admin/shippers", label: "Shippers" },
     { to: "/admin/orders", label: "Orders" },
     { to: "/admin/vouchers", label: "Vouchers" },
+    { to: "/admin/users", label: "Users" },
   ];
 
   return (

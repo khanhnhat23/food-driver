@@ -15,6 +15,7 @@ const shipperRoutes = require("./routes/shippers");
 const orderRoutes = require("./routes/orders");
 const voucherRoutes = require("./routes/vouchers");
 const userRoutes = require("./routes/user");
+const usersAdminRoutes = require("./routes/users");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/admin/restaurants", restaurantRoutes);
@@ -22,6 +23,7 @@ app.use("/api/admin/menu-items", menuItemRoutes);
 app.use("/api/admin/shippers", shipperRoutes);
 app.use("/api/admin/orders", orderRoutes);
 app.use("/api/admin/vouchers", voucherRoutes);
+app.use("/api/admin/users", usersAdminRoutes);
 app.use("/api/user", userRoutes);
 
 // test route
